@@ -1,0 +1,157 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><title>NEUROCORE ADVANCED</title><style>
+:root{--c:#2ff3e0;--b:#3aa8ff;--bg:#060b18;--p:#0d1830;--bad:#ff4d7d}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg) linear-gradient(#3aa8ff0d 1px,transparent 1px) 0 0/100% 28px;color:#dff6ff;font:16px -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) 12px calc(env(safe-area-inset-bottom) + 20px);user-select:none;-webkit-user-select:none}
+#app{max-width:520px;margin:auto}h1{font-size:23px;letter-spacing:2px;color:var(--c);text-shadow:0 0 14px var(--c)}h2{font-size:19px}
+button,select,input{font:inherit;color:inherit;background:var(--p);border:1px solid #3aa8ff66;border-radius:10px;padding:11px;touch-action:manipulation}
+button:active{box-shadow:0 0 14px var(--c)}
+.g{display:grid;gap:8px;margin:10px 0}.g2{grid-template-columns:1fr 1fr}.full{width:100%;margin:5px 0}.main{border-color:var(--c);box-shadow:0 0 10px #2ff3e055}
+.card{text-align:left;min-height:76px}.card small,.m{color:#86a8c8;display:block;font-size:13px}
+.row{display:flex;gap:8px;justify-content:space-between;align-items:center}
+.q{background:var(--p);border-radius:12px;padding:18px;text-align:center;font-size:19px;min-height:90px;white-space:pre-line}
+.ok{animation:ok .4s}.no{animation:no .4s}@keyframes ok{50%{box-shadow:0 0 30px var(--c)}}@keyframes no{25%{transform:translateX(-9px);box-shadow:0 0 30px var(--bad)}75%{transform:translateX(9px)}}
+.cells{display:grid;gap:3px;margin:10px 0}.cells button{padding:0;aspect-ratio:1;min-width:0;border-radius:5px}
+.on{background:var(--b)!important}.done{opacity:.25}
+.sh{display:inline-grid;gap:2px;vertical-align:middle}.sh i{width:15px;height:15px}.sh .f{background:var(--c)}
+.bar{display:flex;align-items:flex-end;gap:3px;height:90px}.bar i{flex:1;background:linear-gradient(var(--c),var(--b));min-height:2px}
+table{width:100%;font-size:13px;border-collapse:collapse}td{padding:5px 2px;border-bottom:1px solid #3aa8ff33}
+</style></head><body><div id="app"></div><script>
+'use strict';
+const $=s=>document.querySelector(s),R=n=>Math.floor(Math.random()*n),I=(a,b)=>a+R(b-a+1),P=a=>a[R(a.length)];
+const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=R(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const G=[['Зрительное внимание','Таблица Шульте'],['Рабочая память','Dual N-Back'],['Кратковременная память','Повтори ряд'],['Математика','Устный счёт'],['Стратегия','Конь и камни'],['Логика','Судоку и дедукция'],['Пространство','Вращение фигур'],['Самоконтроль','Тест Струпа'],['Закономерности','Найди правило'],['Критическое мышление','Выводы и ошибки'],['Вербальное мышление','Слова и смыслы'],['Гибкость','Меняющиеся правила']];
+const KEY='neurocore1';let S={xp:0,lv:Array(12).fill(1),h:[],rec:{},set:{snd:1,n:0,t:0,nums:0,sec:0}};
+try{const d=JSON.parse(localStorage.getItem(KEY));if(d)S=Object.assign(S,d)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('Не удалось сохранить прогресс')}};
+let now=0,jobs=[],paused=false,cur=null,daily=null,ac=null;
+setInterval(()=>{if(paused)return;now+=100;for(const j of [...jobs])if(jobs.includes(j)&&now>=j.at){jobs.splice(jobs.indexOf(j),1);j.f()}if(cur&&cur.t0!=null&&$('#clock'))$('#clock').textContent=((now-cur.t0)/1000).toFixed(1)+' с'+(cur.end?' · осталось '+Math.max(0,Math.ceil((cur.end-now)/1000)):'')},100);
+const later=(ms,f)=>{const j={at:now+ms,f};jobs.push(j);return j},cancel=j=>{const i=jobs.indexOf(j);if(i>=0)jobs.splice(i,1)};
+function beep(f){if(!S.set.snd)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=.08;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.12)}catch(e){}}
+function fx(ok){const a=$('#area');if(!a)return;a.classList.remove('ok','no');void a.offsetWidth;a.classList.add(ok?'ok':'no');beep(ok?880:180)}
+const btn=(t,f,c='')=>{const b=document.createElement('button');b.innerHTML=t;b.className=c;b.onclick=f;return b};
+function screen(h){$('#app').innerHTML=h;scrollTo(0,0);return $('#app')}
+const total=()=>1+Math.floor(Math.sqrt(S.xp/100));
+function home(){jobs=[];paused=false;cur=daily=null;const a=screen(`<h1>NEUROCORE ADVANCED</h1><div class="m">Уровень ${total()} · ${S.xp} XP · тренировок ${S.h.length}</div><div class="g g2" id="m"></div>`);
+G.forEach((g,i)=>$('#m').append(btn(`<b>${g[0]}</b><small>${g[1]} · ур. ${S.lv[i]}</small>`,()=>intro(i),'card')));
+a.append(btn('Ежедневная тренировка',dailyMenu,'full main'),btn('Статистика и достижения',stats,'full'),btn('Настройки',settings,'full'))}
+const HELP=['Нажимайте числа по порядку от 1. Время пошло с первого касания.','Жмите «Позиция», если клетка та же, что N шагов назад; «Число», если число то же.','Запомните ряд и повторите. Если сказано «обратно», вводите с конца.','Решите пример и выберите ответ.','Камни: берите так, чтобы выиграть при лучшей игре соперника. Конь: найдите минимум ходов. Мата в шахматных задачах здесь нет.','Заполните судоку или решите дедуктивную задачу.','Найдите ту же фигуру, только повёрнутую (не зеркальную), или вид спереди.','Следуйте указанному правилу: цвет букв или значение слова.','Найдите следующее число.','Отделяйте то, что следует из данных, от предположений.','Выберите подходящее слово или вывод.','Выберите группу по текущему правилу. Правило меняется.'];
+function intro(i){const l=S.lv[i],r=S.rec[i];const a=screen(`<h2>${G[i][0]}</h2><p>${HELP[i]}</p><p class="m">Рекорд: ${r?r.score+' очков (ур. '+r.lv+')':'пока нет'}</p><label>Уровень 1–100 <input id="lv" type="number" min="1" max="100" value="${l}"></label>${i?'':`<div class="g g2"><label>Чисел<input id="nn" class="full" type="number" value="${S.set.nums||Math.min(100,9+l)}"></label><label>Секунд<input id="ss" class="full" type="number" value="${S.set.sec||Math.min(100,9+l)*(l>50?1:2)}"></label></div>`}`);
+a.append(btn('Начать',()=>{S.lv[i]=Math.min(100,Math.max(1,+$('#lv').value|0));if(!i){S.set.nums=Math.min(200,Math.max(4,+$('#nn').value|0));S.set.sec=Math.max(5,+$('#ss').value|0)}save();start(i);if(!i){S.set.nums=S.set.sec=0;save()}},'full main'),btn('В меню',home,'full'))}
+function start(i){jobs=[];paused=false;const l=S.lv[i];cur={i,l,ok:0,err:0,k:0,n:S.set.n||(l<20?8:10),t0:null,end:0};
+const a=screen(`<div class="row"><b>${G[i][0]} · ${l}</b><span id="clock">0.0 с</span></div><div class="m" id="info"></div><div id="area"></div><div class="row" id="ctl"></div>`);
+$('#ctl').append(btn('Пауза',pause),btn('Заново',()=>start(i)),btn('Меню',home));if(daily)$('#ctl').append(btn('Пропустить',nextDaily));
+if(i)cur.t0=now;[schulte,nback,span][i]?[schulte,nback,span][i]():quiz()}
+function pause(){paused=true;const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:var(--bg);display:grid;place-content:center;z-index:9';d.append(btn('Продолжить',()=>{paused=false;d.remove()},'main'));document.body.append(d)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&cur&&!paused&&$('#area'))pause()});
+const info=t=>$('#info').textContent=t,area=h=>{$('#area').innerHTML=h;return $('#area')};
+
+function schulte(){const l=cur.l,n=S.set.nums||Math.min(100,9+l),sec=S.set.sec||n*(l>50?1:2);let next=1;const a=area('<div class="cells" id="c"></div>'),cols=Math.min(10,Math.ceil(Math.sqrt(n)));$('#c').style.gridTemplateColumns=`repeat(${cols},1fr)`;info('Найдите 1');
+mix([...Array(n)].map((_,i)=>i+1)).forEach(v=>{const b=btn(v,()=>{if(cur.t0==null){cur.t0=now;cur.end=now+sec*1000;later(sec*1000,()=>{cur.err+=n-next+1;finish()})}if(v===next){cur.ok++;next++;b.classList.add('done');fx(1);if(v===n)return finish();info('Найдите '+next)}else if(v>next){cur.err++;fx(0)}});if(l>30&&Math.random()<.5)b.style.color='#c79bff';$('#c').append(b)})}
+
+function nback(){const l=cur.l,N=Math.min(9,1+Math.floor((l-1)/12)),len=(S.set.n||20)+N,seq=[];let k=0,press=[0,0],miss=0;
+const a=area('<div class="cells" id="c" style="grid-template-columns:repeat(3,1fr);max-width:300px;margin:10px auto"></div><div class="g g2" id="o"></div>');for(let j=0;j<9;j++)$('#c').append(document.createElement('button'));
+['Позиция','Число'].forEach((t,j)=>$('#o').append(btn(t,e=>{if(k>N){press[j]=1;e.currentTarget.classList.add('on')}})));
+const step=()=>{const c=[...$('#c').children],o=[...$('#o').children];const s=[0,1].map(j=>k>=N&&Math.random()<.3?seq[k-N][j]:R(9-j)+j);seq.push(s);k++;press=[0,0];o.forEach(b=>b.classList.remove('on'));info(`${N}-back · ${k}/${len}`);c[s[0]].classList.add('on');c[s[0]].textContent=s[1];beep(250+s[1]*70);
+later(900,()=>{c[s[0]].classList.remove('on');c[s[0]].textContent=''});
+later(Math.max(1900,3000-l*11),()=>{if(k>N){let bad=0;[0,1].forEach(j=>{const m=s[j]===seq[k-1-N][j];if(m&&press[j])cur.ok++;else if(m||press[j]){cur.err++;bad=1}});if(bad||press[0]||press[1])fx(!bad)}k<len?step():finish()})};step()}
+
+function span(){const l=cur.l,len=3+Math.floor(l/5),rounds=S.set.n||5;
+const sets=[['0','1','2','3','4','5','6','7','8','9'],['▲','●','■','★','◆','✚','♣','♠'],['🔴','🟢','🔵','🟡','🟣','🟠','⚪','🟤']];
+const round=()=>{if(cur.k>=rounds)return finish();const set=sets[cur.k%3],seq=[...Array(len)].map(()=>P(set)),rev=l>=30&&cur.k%2;const a=area('<div class="q" id="s" style="font-size:52px"></div>');info(`Ряд ${++cur.k}/${rounds}, длина ${len}${rev?', повторить ОБРАТНО':''}`);
+let j=0;const show=()=>{if(j<len){$('#s').textContent=seq[j++];later(Math.max(450,900-l*4),()=>{$('#s').textContent='';later(180,show)})}else ask()};
+const ask=()=>{const want=rev?[...seq].reverse():seq;let got=0;area(`<div class="q" id="s">${rev?'Вводите с конца':'Повторите'}</div><div class="g" id="o" style="grid-template-columns:repeat(4,1fr)"></div>`);let typed='';set.forEach(v=>$('#o').append(btn(v,()=>{if(got>=len)return;typed+=v;$('#s').textContent=typed;if(v!==want[got]){cur.err++;fx(0);got=len;$('#s').textContent='Правильно: '+want.join('');return later(1800,round)}beep(600);if(++got===len){cur.ok++;fx(1);later(600,round)}})))};later(500,show)};round()}
+
+// генераторы: [вопрос, верный, неверные[], пояснение]
+const near=(v,s=1)=>{const w=new Set;while(w.size<3){const x=v+I(-4,4)*s;if(x!==v)w.add(x)}return[...w]};
+function math(l){const m=5+l*3;if(l>40&&R(2)){const x=I(2,m),a=I(2,9+l/5|0),b=I(1,m);return[`${a}x + ${b} = ${a*x+b}\nx = ?`,x,near(x)]}
+let v=I(2,m),s=''+v;for(let j=0;j<1+(l/25|0);j++){const b=I(2,m),o=R(2);v+=o?b:-b;s+=(o?' + ':' − ')+b}
+if(l>7&&R(3)){const a=I(2,6+l/4|0),b=I(2,9+l/5|0);if(R(2)){v+=a*b;s+=` + ${a}×${b}`}else{v+=a;s+=` + ${a*b}÷${b}`}}return[s+' = ?',v,near(v,R(2)?1:10)]}
+function strategy(l){if(R(2)){const k=I(2,3+l/20|0),piles=l<35?1:3;let p,x;do{p=[...Array(piles)].map(()=>I(3,8+l/3|0));x=p.reduce((s,v)=>s^(v%(k+1)),0)}while(!x);
+const all=[];p.forEach((v,i)=>{for(let t=1;t<=Math.min(k,v);t++)all.push({i,t,win:p.reduce((s,u,j)=>s^((j===i?u-t:u)%(k+1)),0)===0})});const name=m=>`Взять ${m.t}${piles>1?' из кучи '+(m.i+1):''}`,w=P(all.filter(m=>m.win));
+return[`Куч${piles>1?'и':'а'}: ${p.join(', ')}. За ход берут 1–${k} из одной кучи. Взявший последний камень побеждает. Ваш ход.`,name(w),mix(all.filter(m=>!m.win)).slice(0,3).map(name),'Оставляйте сопернику позицию, где XOR остатков от деления на '+(k+1)+' равен 0.']}
+const sq=c=>'abcdefgh'[c%8]+(1+(c/8|0)),s=R(64),block=new Set;while(block.size<Math.min(20,l/4|0)){const c=R(64);if(c!==s)block.add(c)}
+const d={[s]:0},q=[s];for(const c of q)for(const[x,y]of[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]]){const X=c%8+x,Y=(c/8|0)+y,n=Y*8+X;if(X>=0&&X<8&&Y>=0&&Y<8&&!block.has(n)&&d[n]==null){d[n]=d[c]+1;q.push(n)}}
+let pool=q.filter(c=>d[c]>=Math.min(4,1+(l/20|0)));const t=P(pool.length?pool:q.slice(1).length?q.slice(1):[s]),v=d[t];return[`Конь на ${sq(s)}. Минимум ходов до ${sq(t)}?${block.size?'\nЗапрещены поля: '+[...block].map(sq).join(' '):''}`,v,[v+1,v+2,v>1?v-1:v+3]]}
+function deduce(l){const n=Math.min(7,3+(l/18|0)),names=mix(['Аня','Борис','Вика','Глеб','Дина','Егор','Жанна']).slice(0,n);const f=mix(names.slice(1).map((x,i)=>R(2)?`${names[i]} выше, чем ${x}.`:`${x} ниже, чем ${names[i]}.`)),p=R(n);return[`${f.join(' ')}\nКто ${p+1}-й по росту, начиная с самого высокого?`,names[p],mix(names.filter((_,i)=>i!==p)).slice(0,3)]}
+const cells=s=>{const mx=Math.min(...s.map(c=>c[0])),my=Math.min(...s.map(c=>c[1]));return s.map(([x,y])=>[x-mx,y-my]).sort((a,b)=>a[0]-b[0]||a[1]-b[1])};
+const rot=s=>cells(s.map(([x,y])=>[-y,x])),flip=s=>cells(s.map(([x,y])=>[-x,y])),str=s=>JSON.stringify(s);
+const rots=s=>{const r=[cells(s)];for(let i=0;i<3;i++)r.push(rot(r[i]));return r};
+const draw=s=>{const w=Math.max(...s.map(c=>c[0]))+1,h=Math.max(...s.map(c=>c[1]))+1;let o='';for(let y=0;y<h;y++)for(let x=0;x<w;x++)o+=`<i class="${s.some(c=>c[0]===x&&c[1]===y)?'f':''}"></i>`;return`<span class="sh" style="grid-template-columns:repeat(${w},15px)">${o}</span>`};
+const grow=n=>{const s=[[0,0]];while(s.length<n){const[x,y]=P(s),[a,b]=P([[1,0],[-1,0],[0,1],[0,-1]]);if(!s.some(c=>c[0]===x+a&&c[1]===y+b))s.push([x+a,y+b])}return cells(s)};
+function spatial(l){if(l>10&&!R(3)){const n=l<50?3:4,h=[...Array(n)].map(()=>[...Array(n)].map(()=>R(4))),f=h[0].map((_,x)=>Math.max(...h.map(r=>r[x]))),key=f.join(' '),w=new Set;while(w.size<3){const g=[...f];g[R(n)]=R(4);if(g.join(' ')!==key)w.add(g.join(' '))}return[`Кубики, вид сверху (число = высота, нижний ряд ближе к вам):\n${h.map(r=>r.join('  ')).join('\n')}\nВысоты столбцов при взгляде спереди?`,key,[...w]]}
+const n=Math.min(10,4+(l/14|0));let s,all;do{s=grow(n);all=rots(s).map(str)}while(all.includes(str(flip(s))));
+const w=new Map;rots(flip(s)).slice(0,l>25?1:3).forEach(x=>w.set(str(x),x));while(w.size<3){const x=rot(grow(n));if(!all.includes(str(x)))w.set(str(x),x)}
+return[`Образец:\n${draw(s)}\nГде та же фигура после поворота?`,draw(P(rots(s).slice(1))),mix([...w.values()]).slice(0,3).map(draw)]}
+function stroop(l){const C=[['КРАСНЫЙ','#ff3b4e'],['СИНИЙ','#3a7bff'],['ЗЕЛЁНЫЙ','#2fe066'],['ЖЁЛТЫЙ','#ffe23a'],['БЕЛЫЙ','#fff'],['РОЗОВЫЙ','#ff72d2']].slice(0,l<20?4:6),w=P(C),c=R(4)?P(C.filter(x=>x!==w)):w,word=l>15&&!R(3),a=word?w:c;
+return[`${word?'Назовите ЗНАЧЕНИЕ слова':'Назовите ЦВЕТ букв'}\n<b style="font-size:40px;color:${c[1]}">${w[0]}</b>`,a[0],mix(C.filter(x=>x!==a)).slice(0,3).map(x=>x[0])]}
+function pattern(l){const a=I(1,9+l),d=I(2,4+l/5|0),k=R(l<8?1:l<20?3:l<45?4:5),s=[];let x=a,y=I(1,20);
+for(let i=0;i<8;i++){if(k===0)s.push(a+d*i);else if(k===1)s.push((a%5+1)*(d%3+2)**i);else if(k===2)s.push(a+d*i*i);else if(k===3)s.push(i%2?y+(i>>1)*(d+1):a-(i>>1)*d);else{s.push(x);x=i%2?x+d+i:x*2-a%4}}
+const n=k===1?5:7,v=s[n];return[s.slice(0,n).join(', ')+', ?',v,near(v,R(2)?1:d)]}
+function critical(l){if(R(2)){const [A,B]=mix(['лампа горит','датчик активен','дверь закрыта','сервер отвечает','клапан открыт','сигнал подан']),t=R(4),chain=l>30;
+const rule=chain?`Если ${A}, то включён режим X. Если включён режим X, то ${B}.`:`Если ${A}, то ${B}.`;
+const fact=[`Известно: ${A}.`,`Известно: неверно, что ${B}.`,`Известно: ${B}.`,`Известно: неверно, что ${A}.`][t];const opts=[`Верно: ${B}`,`Неверно, что ${A}`,'Однозначного вывода нет',`Верно: ${A}`,`Неверно, что ${B}`];const c=[0,1,2,2][t];
+return[`${rule}\n${fact}\nЧто следует?`,opts[c],mix(opts.filter((_,i)=>i!==c)).slice(0,3)]}return bank(CR,l)}
+const CR=`После ввода камер краж стало меньше. Что это доказывает?|Только то, что изменения совпали по времени|Камеры снизили кражи|Камеры бесполезны|Воры переехали
+Какое из утверждений является проверяемым фактом?|Вода кипела при замере в 100 °C|Этот чай вкуснее|Зима лучше лета|Он наверняка прав
+«Ты не врач, значит твой аргумент неверен». Ошибка:|Переход на личность|Ложная дилемма|Круг в доказательстве|Поспешное обобщение
+«Или ты с нами, или против нас». Ошибка:|Ложная дилемма|Подмена тезиса|Апелляция к авторитету|Ошибка выжившего
+Двое знакомых бросили курить легко. «Значит, это легко всем». Ошибка:|Поспешное обобщение|Переход на личность|Ложная дилемма|Круг в доказательстве
+Где продают больше мороженого, чаще тонут. Вероятное объяснение:|Общая причина: жара|Мороженое вызывает утопления|Утопления повышают спрос|Связь доказывает причинность
+Опрос о пользе интернета провели только онлайн. Проблема:|Смещённая выборка|Слишком точный результат|Нет контроля погоды|Проблемы нет
+Изучали только успешные фирмы и нашли, что все рисковали. Чего не хватает?|Данных о рисковавших и разорившихся|Ещё успешных фирм|Мнения директоров|Названий фирм
+Что лучше всего проверяет эффект лекарства?|Случайные группы с плацебо и ослеплением|Отзывы пациентов|Мнение известного врача|Наблюдение за одним больным
+Тест на редкую болезнь положителен. Что важно учесть?|Частоту болезни и ложные срабатывания|Только точность на больных|Цену теста|Ничего, диагноз ясен`;
+const VB=`Синоним слова «лаконичный»|краткий|шумный|щедрый|ленивый
+Антоним слова «дефицит»|избыток|нехватка|убыток|запрет
+Врач : больница = учитель : ?|школа|урок|ученик|мел
+Синоним слова «апатия»|безразличие|симпатия|тревога|злость
+Перо : птица = чешуя : ?|рыба|река|сеть|плавание
+Антоним слова «альтруизм»|эгоизм|героизм|оптимизм|реализм
+Что значит «амбивалентный»?|двойственный|всесторонний|равнодушный|неясный на слух
+«Магазин закрыт по средам. Сегодня он открыт». Значит:|сегодня не среда|сегодня четверг|завтра среда|он открыт всегда
+Синоним слова «превалировать»|преобладать|уступать|предвидеть|приписывать
+Антоним слова «эфемерный»|долговечный|воздушный|мнимый|внезапный
+Что значит «паллиатив»?|временная полумера|полное решение|древний обычай|равное право
+Словарь : слова = атлас : ?|карты|ткани|страны света|дороги
+Синоним слова «индифферентный»|безучастный|различный|возмущённый|непрямой
+Что значит «одиозный»?|вызывающий крайнюю неприязнь|торжественный|одинокий|всем известный и любимый
+Антоним слова «апологет»|критик|защитник|знаток|ученик
+Что значит «эвфемизм»?|смягчающее выражение|грубое слово|преувеличение|повтор звуков`;
+function bank(text,l){const a=text.split('\n'),top=Math.max(5,Math.ceil(a.length*Math.min(1,.3+l/70))),low=l>50?a.length/3|0:0;let i;cur.used=cur.used||new Set;let g=0;do i=I(low,top-1);while(cur.used.has(i)&&++g<60);cur.used.add(i);const[q,c,...w]=a[i].split('|');return[q,c,w]}
+function flex(l){const S3=['●','▲','■'],C=['#ff3b4e','#3a7bff','#2fe066'],nm=[['круг','треугольник','квадрат'],['красный','синий','зелёный'],['один','два','три']];
+const every=l<20?4:l<50?2:1,dims=l<10?2:3;if(cur.k%every===0){const old=cur.rule;do cur.rule=R(dims);while(cur.rule===old)}
+const v=[R(3),R(3),R(3)],d=cur.rule,not=l>35&&!R(3),right=nm[d][v[d]],rest=nm[d].filter(x=>x!==right);
+return[`Сортируйте по: ${['ФОРМЕ','ЦВЕТУ','КОЛИЧЕСТВУ'][d]}${not?'\nНАОБОРОТ: выберите НЕподходящую группу':''}\n<b style="font-size:40px;color:${C[v[1]]}">${S3[v[0]].repeat(v[2]+1)}</b>`,not?rest[0]:right,not?[right]:rest]}
+function quiz(){if(cur.i===5&&!cur.k&&Math.random()<.5)return sudoku();
+if(cur.k>=cur.n)return finish();const i=cur.i,l=cur.l,[q,c,w,why]=[,,,math,strategy,deduce,spatial,stroop,pattern,critical,x=>bank(VB,x),flex][i](l);cur.k++;
+const sec=S.set.t||(i===7?Math.max(2,6-l/25):i===11?Math.max(4,10-l/20):i===3?20+l/4:45+l/2);cur.end=now+sec*1000;info(`Задание ${cur.k}/${cur.n}`);
+area(`<div class="q">${q}</div><div class="g g2" id="o"></div>`);let locked=0;
+const answer=(ok)=>{if(locked)return;locked=1;cancel(j);cur.end=0;ok?cur.ok++:cur.err++;fx(ok);if(!ok)$('#area').insertAdjacentHTML('beforeend',`<p>Верно: ${c}${why?'<br><small>'+why+'</small>':''}</p>`);later(ok?450:2200,quiz)};
+const j=later(sec*1000,()=>answer(false));mix([c,...w]).forEach(x=>$('#o').append(btn(x,()=>answer(x===c))))}
+function sudoku(){const l=cur.l,B=l<15?2:3,N=B*B,D=mix([...Array(N)].map((_,i)=>i+1)),ord=()=>mix([...Array(B).keys()]).flatMap(b=>mix([...Array(B).keys()]).map(r=>b*B+r)),rr=ord(),cc=ord();
+const sol=rr.flatMap(r=>cc.map(c=>D[(B*(r%B)+(r/B|0)+c)%N])),g=[...sol];
+const can=(a,p,v)=>!a.some((x,q)=>x===v&&((q/N|0)===(p/N|0)||q%N===p%N||((q/N/B|0)===(p/N/B|0)&&(q%N/B|0)===(p%N/B|0))));
+const count=a=>{let best=-1,opt;for(let p=0;p<a.length;p++)if(!a[p]){const o=D.filter(v=>can(a,p,v));if(!opt||o.length<opt.length){best=p;opt=o;if(o.length<2)break}}if(best<0)return 1;let n=0;for(const v of opt){a[best]=v;n+=count(a);a[best]=0;if(n>1)break}return n};
+let holes=B===2?Math.min(11,5+(l/3|0)):Math.min(54,28+(l/3|0));for(const p of mix([...g.keys()])){if(!holes)break;const v=g[p];g[p]=0;if(count([...g])>1)g[p]=v;else holes--}
+let sel=-1,left=g.filter(v=>!v).length;info('Судоку: выберите клетку и цифру');area('<div class="cells" id="c"></div><div class="g" id="o"></div>');$('#c').style.gridTemplateColumns=`repeat(${N},1fr)`;$('#o').style.gridTemplateColumns=`repeat(${N},1fr)`;
+const cs=g.map((v,p)=>{const b=btn(v||'',()=>{if(g[p])return;sel=p;cs.forEach(x=>x.classList.remove('on'));b.classList.add('on')});if(v)b.style.color='var(--c)';if((p%N)%B===B-1)b.style.marginRight='3px';if((p/N|0)%B===B-1)b.style.marginBottom='3px';$('#c').append(b);return b});
+D.slice().sort().forEach(v=>$('#o').append(btn(v,()=>{if(sel<0||g[sel])return;if(sol[sel]===v){g[sel]=v;cs[sel].textContent=v;cur.ok++;fx(1);if(!--left)finish()}else{cur.err++;fx(0)}})))}
+
+function finish(){jobs=[];const{i,l,ok,err,t0}=cur,time=(now-t0)/1000,acc=ok+err?Math.round(ok/(ok+err)*100):0,xp=Math.round(ok*(5+l/5)*acc/100),score=Math.round(acc*(1+l/10)),prev=[...S.h].reverse().find(x=>x.i===i),r=S.rec[i];
+const up=acc>=90&&l<100;if(up)S.lv[i]=l+1;const rec=!r||score>r.score;if(rec)S.rec[i]={score,lv:l};S.xp+=xp;S.h.push({d:Date.now(),i,l,ok,err,acc,time,xp});if(S.h.length>1000)S.h.shift();save();cur.end=0;cur.t0=null;if(daily){daily.res.push({i,acc,xp})}
+const a=screen(`<h2>${G[i][0]}: ${up?'уровень повышен':acc>=80?'пройдено':'нужно повторить'}</h2><div class="q">Точность ${acc}%\nВерно ${ok}, ошибок ${err}\nВремя ${time.toFixed(1)} с\n+${xp} XP · уровень ${S.lv[i]}</div><p>Прошлый раз: ${prev?prev.acc+'%, '+prev.time.toFixed(1)+' с':'нет'}<br>Рекорд: ${S.rec[i].score} очков${rec?' (новый)':''}</p>`);
+if(daily)a.append(btn('Следующее задание',nextDaily,'full main'));else a.append(btn('Ещё раз',()=>start(i),'full main'));a.append(btn('В меню',home,'full'))}
+function dailyMenu(){const a=screen('<h2>Ежедневная тренировка</h2><p class="m">Выберите длительность. Текущее упражнение доигрывается до конца.</p>');[5,10,15,20,30].forEach(m=>a.append(btn(m+' минут',()=>{daily={end:now+m*60000,q:mix([...G.keys()]),k:0,res:[]};nextDaily()},'full')));a.append(btn('В меню',home,'full'))}
+function nextDaily(){jobs=[];const d=daily;if(now<d.end)return start(d.q[d.k++%12]);const a=screen(`<h2>Отчёт</h2><p>Выполнено: ${d.res.length}</p><table>${d.res.map(r=>`<tr><td>${G[r.i][0]}<td>${r.acc}%<td>+${r.xp} XP`).join('')}</table>`);a.append(btn('В меню',home,'full main'))}
+function stats(){const h=S.h,sum=(a,k)=>a.reduce((s,x)=>s+x[k],0),acc=a=>{const o=sum(a,'ok'),t=o+sum(a,'err');return t?Math.round(o/t*100):0},day=864e5,end=new Date().setHours(24,0,0,0);
+const chart=(n,step)=>`<div class="bar">${[...Array(n)].map((_,k)=>{const b=end-(n-1-k)*step;return`<i style="height:${acc(h.filter(x=>x.d<b&&x.d>=b-step))}%"></i>`}).join('')}</div>`;
+const days=new Set(h.map(x=>new Date(x.d).toDateString())).size;
+const ach=[['Первый запуск',h.length],['10 тренировок',h.length>=10],['100 тренировок',h.length>=100],['Безошибочно',h.some(x=>x.acc===100)],['1000 XP',S.xp>=1000],['Все 12 направлений',new Set(h.map(x=>x.i)).size===12],['7 дней занятий',days>=7],['Уровень 10',S.lv.some(v=>v>=10)],['Уровень 50',S.lv.some(v=>v>=50)]];
+const a=screen(`<h2>Статистика</h2><p>Общий уровень ${total()} · ${S.xp} XP<br>Тренировок ${h.length} · верных ответов ${sum(h,'ok')} · точность ${acc(h)}%</p><h2>Точность за 14 дней</h2>${chart(14,day)}<h2>За 8 недель</h2>${chart(8,7*day)}<h2>Направления</h2><table><tr><td>Игра<td>Ур.<td>Точн.<td>Лучшее время*${G.map((g,i)=>{const x=h.filter(y=>y.i===i),good=x.filter(y=>y.acc>=80).map(y=>y.time);return`<tr><td>${g[0]}<td>${S.lv[i]}<td>${acc(x)}%<td>${good.length?Math.min(...good).toFixed(1)+' с':'—'}`}).join('')}</table><p class="m">* при точности от 80%</p><h2>Достижения</h2><p>${ach.map(x=>(x[1]?'🏆 ':'🔒 ')+x[0]).join('<br>')}</p><h2>История</h2><table>${h.slice(-20).reverse().map(x=>`<tr><td>${new Date(x.d).toLocaleDateString('ru')}<td>${G[x.i][0]}<td>${x.acc}%`).join('')}</table><p class="m">Рост результата в игре не означает роста IQ. Перенос на похожие навыки возможен, но на повседневную жизнь он изучен слабо и не гарантирован.</p>`);a.append(btn('В меню',home,'full main'))}
+function settings(){const s=S.set,a=screen(`<h2>Настройки</h2><label>Заданий в упражнении (0 = авто)<input id="n" type="number" class="full" value="${s.n}"></label><label>Секунд на вопрос (0 = авто)<input id="t" type="number" class="full" value="${s.t}"></label><label><input id="snd" type="checkbox" ${s.snd?'checked':''}> Звук</label>`);
+a.append(btn('Сохранить',()=>{s.n=Math.max(0,Math.min(100,+$('#n').value|0));s.t=Math.max(0,+$('#t').value|0);s.snd=+$('#snd').checked;save();home()},'full main'),btn('Сбросить статистику',()=>{if(confirm('Удалить весь прогресс без восстановления?')){try{localStorage.removeItem(KEY)}catch(e){}S={xp:0,lv:Array(12).fill(1),h:[],rec:{},set:s};save();home()}},'full'),btn('В меню',home,'full'))}
+home();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
